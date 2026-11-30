@@ -1,0 +1,54 @@
+﻿# Team Attendance extension updater.
+# Runs for the current user only (no admin). Talks to ONE address ($BaseUrl) and writes ONLY into the extension folder.
+# It never touches config.js (the local token file) and only copies the files listed in $Allowed.
+param([switch]$Force)
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$BaseUrl = 'https://YOUR-GITHUB-USER.github.io/attendance-ext'   # <- set once when hosting is ready
+$Root    = Join-Path $env:LOCALAPPDATA 'TeamAttendance'
+$Ext     = Join-Path $Root 'extension'
+$Log     = Join-Path $Root 'updater.log'
+$Stamp   = Join-Path $Root 'last-check.txt'
+$Allowed = @('background.js', 'popup.js', 'popup.html', 'manifest.json', 'icon.png')   # config.js is NOT here on purpose
+
+function Log($m) { Add-Content -Path $Log -Value ('{0}  {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) }
+
+try {
+    if ($BaseUrl -like '*YOUR-GITHUB-USER*') { Log 'BaseUrl not set yet, nothing to do.'; exit 0 }
+    if (-not (Test-Path $Ext)) { Log 'Extension folder not found.'; exit 0 }
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    if (-not $Force -and (Test-Path $Stamp) -and ((Get-Content $Stamp -Raw).Trim() -eq $today)) { exit 0 }   # once per day
+
+    $remote = Invoke-RestMethod -Uri ($BaseUrl + '/version.json') -UseBasicParsing
+    $localFile = Join-Path $Ext 'version.json'
+    $localVer = ''
+    if (Test-Path $localFile) { $localVer = (Get-Content $localFile -Raw | ConvertFrom-Json).version }
+
+    if ($remote.version -ne $localVer) {
+        if ($remote.zip -notmatch '^extension-[0-9.]+\.zip$') { throw 'Unexpected zip name in version.json' }
+        $tmp = Join-Path $env:TEMP ('att-update-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $tmp | Out-Null
+        try {
+            $zip = Join-Path $tmp 'update.zip'
+            Invoke-WebRequest -Uri ($BaseUrl + '/' + $remote.zip) -OutFile $zip -UseBasicParsing
+            $hash = (Get-FileHash -Path $zip -Algorithm SHA256).Hash
+            if ($hash -ne ([string]$remote.sha256).ToUpper()) { throw 'Checksum mismatch, update skipped.' }
+            $unz = Join-Path $tmp 'files'
+            Expand-Archive -Path $zip -DestinationPath $unz
+            $newManifest = Get-Content (Join-Path $unz 'manifest.json') -Raw | ConvertFrom-Json
+            if ($newManifest.version -ne $remote.version) { throw 'Manifest version does not match version.json.' }
+            foreach ($f in $Allowed) {
+                if (-not (Test-Path (Join-Path $unz $f))) { throw ('Missing file in zip: ' + $f) }
+            }
+            foreach ($f in $Allowed) { Copy-Item -Path (Join-Path $unz $f) -Destination (Join-Path $Ext $f) -Force }
+            # version.json goes last: the extension reloads itself when it sees a new version here
+            Set-Content -Path $localFile -Value ('{"version": "' + $remote.version + '"}') -Encoding ASCII
+            Log ('Updated ' + $localVer + ' -> ' + $remote.version)
+        } finally { Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    } else { Log ('Up to date (' + $localVer + ')') }
+    Set-Content -Path $Stamp -Value $today -Encoding ASCII
+} catch {
+    Log ('ERROR: ' + $_.Exception.Message)
+    exit 1
+}
