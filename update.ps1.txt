@@ -5,7 +5,7 @@ param([switch]$Force)
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$BaseUrl = 'https://YOUR-GITHUB-USER.github.io/attendance-ext'   # <- set once when hosting is ready
+$BaseUrl = 'https://marghani512.github.io/attendance-ext'   # <- set once when hosting is ready
 $Root    = Join-Path $env:LOCALAPPDATA 'TeamAttendance'
 $Ext     = Join-Path $Root 'extension'
 $Log     = Join-Path $Root 'updater.log'
@@ -45,9 +45,9 @@ try {
             # version.json goes last: the extension reloads itself when it sees a new version here
             Set-Content -Path $localFile -Value ('{"version": "' + $remote.version + '"}') -Encoding ASCII
             Log ('Updated ' + $localVer + ' -> ' + $remote.version)
-        } finally { Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+        } finally { try { [System.IO.Directory]::Delete($tmp, $true) } catch { } }
     } else { Log ('Up to date (' + $localVer + ')') }
-    Set-Content -Path $Stamp -Value $today -Encoding ASCII
+    try { Set-Content -Path $Stamp -Value $today -Encoding ASCII } catch { }
 } catch {
     Log ('ERROR: ' + $_.Exception.Message)
     exit 1
