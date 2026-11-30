@@ -1,4 +1,4 @@
-﻿# Team Attendance extension updater.
+# Team Attendance extension updater.
 # Runs for the current user only (no admin). Talks to ONE address ($BaseUrl) and writes ONLY into the extension folder.
 # It never touches config.js (the local token file) and only copies the files listed in $Allowed.
 param([switch]$Force)
@@ -26,7 +26,7 @@ try {
     if (Test-Path $localFile) { $localVer = (Get-Content $localFile -Raw | ConvertFrom-Json).version }
 
     if ($remote.version -ne $localVer) {
-        if ($remote.zip -notmatch '^extension-[0-9.]+\.zip$') { throw 'Unexpected zip name in version.json' }
+        if ($remote.zip -notmatch '^[A-Za-z0-9._-]+\.zip$') { throw 'Unexpected zip name in version.json' }
         $tmp = Join-Path $env:TEMP ('att-update-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $tmp | Out-Null
         try {
