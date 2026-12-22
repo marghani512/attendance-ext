@@ -38,6 +38,20 @@
   .stat b{display:block;font-size:15px;color:var(--ink);margin-top:2px}
   .stat.ok b{color:#166534}
   .stat.full b{color:#b42318}
+  .stat{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s,border-color .15s}
+  .stat:hover,.stat:active{background:#eef2f7;border-color:#cbd5e1}
+  .sheet{position:fixed;inset:0;background:rgba(15,23,42,.42);display:none;z-index:60;align-items:flex-end;justify-content:center}
+  .sheet.on{display:flex}
+  .sheet .panel{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:14px 16px 18px;max-height:72vh;overflow:auto;box-shadow:0 -8px 24px rgba(15,23,42,.18)}
+  .sheet h3{margin:0 0 2px;font-size:15px;color:var(--ink)}
+  .sheet .sub2{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+  .sheet ul{list-style:none;margin:0;padding:0}
+  .sheet li{display:flex;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:14px}
+  .sheet li:last-child{border-bottom:0}
+  .sheet li .t2{color:var(--muted);font-size:12.5px;white-space:nowrap}
+  .sheet .empty{color:var(--muted);font-size:13.5px;padding:12px 2px}
+  .sheet .close{display:block;width:100%;margin-top:12px;padding:11px;border:0;border-radius:10px;background:#eef1f5;color:var(--ink);font-weight:700;font-size:14px;font-family:inherit;cursor:pointer}
+  @media(min-width:700px){.sheet{align-items:center}.sheet .panel{border-radius:16px;max-height:80vh}}
   h2{font-size:14px;margin:18px 4px 8px;color:var(--muted);font-weight:600}
   .tablebox{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
   table{border-collapse:collapse;width:100%}
@@ -235,12 +249,21 @@ function render(d){
   el('dl').textContent = d.label + (d.date === d.today ? ' — النهاردة' : '');
 
   var c = d.counts, s = d.settings;
-  el('stats').innerHTML =
-    '<div class="stat'+(c.roomNormal?'':' full')+'">اعتيادي<b>'+c.normal+' / '+s.capNormal+'</b></div>'+
-    '<div class="stat'+(c.roomCasual?'':' full')+'">عارضة<b>'+c.casual+' / '+s.capCasual+'</b></div>'+
-    '<div class="stat'+(c.roomTotal?' ok':' full')+'">الإجمالي<b>'+c.total+' / '+s.cap+'</b></div>'+
-    '<div class="stat'+(c.roomTotal?' ok':' full')+'">متاح<b>'+c.roomTotal+'</b></div>'+
-    (c.pending?'<div class="stat">بانتظار الموافقة<b>'+c.pending+'</b></div>':'');
+  var cards = [
+    {k:'normal', label:'اعتيادي', val:c.normal+' / '+s.capNormal, cls:(c.roomNormal?'':' full')},
+    {k:'casual', label:'عارضة', val:c.casual+' / '+s.capCasual, cls:(c.roomCasual?'':' full')},
+    {k:'total', label:'الإجمالي', val:c.total+' / '+s.cap, cls:(c.roomTotal?' ok':' full')},
+    {k:'avail', label:'متاح', val:String(c.roomTotal), cls:(c.roomTotal?' ok':' full')}
+  ];
+  if (c.pending) cards.push({k:'pending', label:'بانتظار الموافقة', val:String(c.pending), cls:''});
+  el('stats').innerHTML = cards.map(function(x){
+    return '<div class="stat'+x.cls+'" data-k="'+x.k+'" role="button" tabindex="0">'+x.label+'<b>'+x.val+'</b></div>';
+  }).join('');
+  Array.prototype.forEach.call(el('stats').querySelectorAll('.stat'), function(node){
+    var k = node.getAttribute('data-k');
+    node.addEventListener('click', function(){ openCard(k); });
+    node.addEventListener('keydown', function(ev){ if(ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); openCard(k); } });
+  });
 
   var rows = el('rows');
   rows.innerHTML = '';
@@ -311,6 +334,29 @@ function render(d){
   el('note').textContent = 'الحالة دي منقولة من تاب الطلبات زي ما هي. الموافقة أو الرفض بيتعملوا هناك بس، والصفحة بتعرض بس. الشيت نفسه مش متشارك مع حد.';
   fillForm(d);
 }
+function openCard(kind){
+  var d = state.data; if(!d) return;
+  var people = d.people || [], reqs = d.requests || [];
+  var title = '', items = [];
+  function withWord(w){ return people.filter(function(p){ return p.leave && String(p.leave).indexOf(w) >= 0; }); }
+  if (kind === 'normal'){ title = 'إجازة اعتيادي'; items = withWord('اعتيادي').map(function(p){ return [p.name, p.leave]; }); }
+  else if (kind === 'casual'){ title = 'إجازة عارضة'; items = withWord('عارضة').map(function(p){ return [p.name, p.leave]; }); }
+  else if (kind === 'total'){ title = 'كل اللي في إجازة'; items = people.filter(function(p){ return !!p.leave; }).map(function(p){ return [p.name, p.leave]; }); }
+  else if (kind === 'avail'){ title = 'المتاح'; items = people.filter(function(p){ return !p.leave; }).map(function(p){ return [p.name, p.code ? (p.shiftName || 'مجدول') : 'مش مجدول']; }); }
+  else if (kind === 'pending'){ title = 'بانتظار الموافقة'; items = reqs.filter(function(q){ return q.status === 'جديد'; }).map(function(q){ return [q.name, (q.type || '—')+' · '+fmtD(q.from)+' ← '+fmtD(q.to)]; }); }
+  else return;
+  el('sheetT').textContent = title;
+  el('sheetS').textContent = d.label + ' — ' + fmtD(d.date);
+  el('sheetL').innerHTML = items.length
+    ? items.map(function(it){ return '<li><span>'+esc(it[0])+'</span><span class="t2">'+esc(it[1] || '')+'</span></li>'; }).join('')
+    : '<div class="empty">مفيش حد في القائمة دي.</div>';
+  el('sheet').classList.add('on');
+}
+function closeSheet(){ el('sheet').classList.remove('on'); }
+document.addEventListener('DOMContentLoaded', function(){
+  var sh = el('sheet');
+  if (sh) sh.addEventListener('click', function(ev){ if (ev.target === sh) closeSheet(); });
+});
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
 function fillForm(d){
@@ -496,5 +542,6 @@ function shiftDay(n){
 
 load(state.iso);
 </script>
+<div class="sheet" id="sheet"><div class="panel"><h3 id="sheetT"></h3><div class="sub2" id="sheetS"></div><ul id="sheetL"></ul><button class="close" type="button" onclick="closeSheet()">إغلاق</button></div></div>
 </body>
 </html>
