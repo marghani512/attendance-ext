@@ -79,6 +79,7 @@
   .dec{border:0;border-radius:7px;padding:4px 10px;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;margin-inline-start:4px}
   .dec.ok{background:#dcfce7;color:#166534}
   .dec.no{background:#fee2e2;color:#991b1b}
+  .dec.wa{background:#e7f8ef;color:#075e54;border:1px solid #b7ebc9}
   .dec:hover{filter:brightness(.96)}
   .dec[disabled]{opacity:.45;cursor:default}
   .wmask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:18px}
@@ -338,6 +339,7 @@ function render(d){
       '<td class="act"'+ (isAdmin ? '' : ' style="display:none"') +'>'+
         (isAdmin
           ? '<button class="dec ok" data-row="'+esc(q.row)+'" data-st="موافق"'+ (q.status === 'موافق' ? ' disabled' : '') +'>موافق</button><button class="dec no" data-row="'+esc(q.row)+'" data-st="مرفوض"'+ (q.status === 'مرفوض' ? ' disabled' : '') +'>مرفوض</button>'
+            +'<button class="dec wa" data-nm="'+esc(q.name)+'" data-tp="'+esc(q.type||'')+'" data-fm="'+esc(fmtD(q.from))+'" data-to="'+esc(fmtD(q.to))+'" data-dy="'+esc(q.days === undefined || q.days === null ? '' : q.days)+'" data-status="'+esc(q.status||'')+'" title="افتح واتساب بالرسالة جاهزة">واتساب</button>'
           : '')+
       '</td>';
     rq.appendChild(tr);
@@ -729,10 +731,26 @@ function decideSend(row, status, btn){
   showMsg('مش قادر أوصل للسيرفر', 'bad');
 }
 
+function waFirst_(nm){ var p = String(nm || '').trim().split(/\s+/); return p[0] || ''; }
+function waDays_(n){ n = Number(n) || 0; if (n === 1) return 'يوم واحد'; if (n === 2) return 'يومين'; if (n > 2) return n + ' أيام'; return '—'; }
+function waMsg_(nm, type, from, to, days, status){
+  var f = waFirst_(nm), ty = type || 'إجازة';
+  var rng = 'من ' + from + ' إلى ' + to;
+  if (status === 'موافق') return 'مرحبًا ' + f + '، تمت الموافقة على طلب إجازتك ' + ty + ' ' + rng + ' (' + waDays_(days) + '). — إجازات فريق د. صلاح';
+  return 'مرحبًا ' + f + '، للأسف طلب إجازتك ' + ty + ' ' + rng + ' اترفض. كلّمنا لو محتاج توضيح. — إجازات فريق د. صلاح';
+}
+function openWa(b){
+  var st = b.getAttribute('data-status') || '';
+  if (st !== 'موافق' && st !== 'مرفوض'){ showMsg('حدّد موافق أو مرفوض الأول، وبعدها ابعت الرسالة', 'bad'); return; }
+  var txt = waMsg_(b.getAttribute('data-nm'), b.getAttribute('data-tp'), b.getAttribute('data-fm'), b.getAttribute('data-to'), b.getAttribute('data-dy'), st);
+  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+}
+
 el('reqs').addEventListener('click', function(ev){
   var t = ev.target;
   var b = (t && t.closest) ? t.closest('button.dec') : null;
   if (!b) return;
+  if (String(b.className).indexOf('wa') >= 0){ openWa(b); return; }
   decideSend(b.getAttribute('data-row'), b.getAttribute('data-st'), b);
 });
 
