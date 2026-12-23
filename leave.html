@@ -69,6 +69,17 @@
   .pend{background:#fef3c7;color:#92400e}
   .appr{background:#dcfce7;color:#166534}
   .rej{background:#fee2e2;color:#991b1b}
+  .dec{border:0;border-radius:7px;padding:4px 10px;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;margin-inline-start:4px}
+  .dec.ok{background:#dcfce7;color:#166534}
+  .dec.no{background:#fee2e2;color:#991b1b}
+  .dec:hover{filter:brightness(.96)}
+  .dec[disabled]{opacity:.45;cursor:default}
+  .wmask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:18px}
+  .wcard{background:#fff;border-radius:14px;max-width:440px;width:100%;padding:18px 18px 14px;box-shadow:0 18px 40px rgba(15,23,42,.18)}
+  .wh{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:10px}
+  .wp{font-size:13.5px;color:var(--ink);line-height:1.75;margin-bottom:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:9px 11px}
+  .wrow{display:flex;gap:9px;margin-top:14px}
+  .wbtn{flex:1;padding:10px;font-size:14px}
   .empty{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--muted);font-size:13px;text-align:center}
   .vt{background:#fff;border:1px solid var(--line);border-radius:9px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
   .vt.on{background:#111827;border-color:#111827;color:#fff}
@@ -157,8 +168,8 @@
       <input id="date" type="date">
       <button id="next" type="button" title="اليوم التالي">›</button>
       <button id="today" class="today" type="button">النهاردة</button>
-      <button id="vDay" class="vt on" type="button">يوم</button>
-      <button id="vWeek" class="vt" type="button">أسبوع</button>
+      <button id="vDay" class="vt on" type="button">عام</button>
+      <button id="vWeek" class="vt" type="button">الجدول</button>
       <button id="add" class="add" type="button">+ طلب إجازة</button>
       <span class="who" id="who"></span>
     </div>
@@ -184,7 +195,7 @@
   <h2>طلبات اليوم</h2>
   <div class="tablebox">
     <table>
-      <thead><tr><th>الاسم</th><th>النوع</th><th class="tm">من</th><th class="tm">إلى</th><th>الأيام</th><th>الحالة</th></tr></thead>
+      <thead><tr><th>الاسم</th><th>النوع</th><th class="tm">من</th><th class="tm">إلى</th><th>الأيام</th><th>الحالة</th><th class="act" id="thAct" style="display:none">إجراء</th></tr></thead>
       <tbody id="reqs"></tbody>
     </table>
   </div>
@@ -287,6 +298,8 @@ function render(d){
 
   var rq = el('reqs');
   rq.innerHTML = '';
+  var isAdmin = !!state.admin;
+  if (el('thAct')) el('thAct').style.display = isAdmin ? '' : 'none';
   var list = d.requests || [];
   el('reqEmpty').style.display = list.length ? 'none' : 'block';
   list.forEach(function(q){
@@ -298,7 +311,12 @@ function render(d){
       '<td class="tm"><span class="t">'+esc(fmtD(q.from))+'</span></td>'+
       '<td class="tm"><span class="t">'+esc(fmtD(q.to))+'</span></td>'+
       '<td>'+esc(q.days === undefined || q.days === null || q.days === '' ? '—' : q.days)+'</td>'+
-      '<td><span class="chip '+sc+'">'+esc(q.status || '—')+'</span></td>';
+      '<td><span class="chip '+sc+'">'+esc(q.status || '—')+'</span></td>'+
+      '<td class="act"'+ (isAdmin ? '' : ' style="display:none"') +'>'+
+        (isAdmin
+          ? '<button class="dec ok" data-row="'+esc(q.row)+'" data-st="موافق"'+ (q.status === 'موافق' ? ' disabled' : '') +'>موافق</button><button class="dec no" data-row="'+esc(q.row)+'" data-st="مرفوض"'+ (q.status === 'مرفوض' ? ' disabled' : '') +'>مرفوض</button>'
+          : '')+
+      '</td>';
     rq.appendChild(tr);
   });
 
@@ -326,7 +344,7 @@ function render(d){
     var b = document.createElement('div');
     b.className = 'dc' + (x.iso===d.date?' sel':'') + (x.iso===d.today?' today':'') + (x.room?'':' none');
     b.innerHTML = '<div class="d1">'+esc(x.label)+'</div><div class="d2">'+esc(x.weekday)+'</div>'+
-                  '<div class="d3">'+(x.room?('متاح '+x.room):'كامل')+'</div>';
+                  '<div class="d3">'+(x.off?'أجازة':(x.room?('متاح '+x.room):'كامل'))+'</div>';
     b.onclick = function(){ load(x.iso); window.scrollTo({top:0,behavior:'smooth'}); };
     st.appendChild(b);
   });
@@ -392,6 +410,9 @@ function api(action, params, cb){
 }
 
 function noteText(){
+  if (state.admin) return state.view === 'week'
+    ? 'انت المدير: موافق أو مرفوض بيتكتبوا في تاب الطلبات على طول، والصفحة بتتحدث في نفس اللحظة.'
+    : 'انت المدير: موافق أو مرفوض بيتكتبوا في نفس عمود الحالة في تاب الطلبات، والرصيد وحد اليوم بيتحسبوا على طول.';
   return state.view === 'week'
     ? 'الشيفتات من تاب جدول_الشيفتات، والإجازات من تاب الطلبات. الحالة بتتعرض زي ما هي في الشيت، والموافقة هناك بس.'
     : 'الحالة دي منقولة من تاب الطلبات زي ما هي. الموافقة أو الرفض بيتعملوا هناك بس، والصفحة بتعرض بس. الشيت نفسه مش متشارك مع حد.';
@@ -404,6 +425,7 @@ function load(iso){
   api(state.view === 'week' ? 'week' : 'day', { date: iso }, function(d){
     if (d && d.auth === false){ needLogin(d.msg); return; }
     if (d && d.me){ state.me = d.me; el('who').textContent = d.me.name || d.me.email; }
+    state.admin = !!(d && d.admin);
     if (state.view === 'week') renderWeek(d); else render(d);
     el('note').textContent = noteText();
   });
@@ -531,6 +553,63 @@ el('add').onclick = openModal;
 el('cancel').onclick = closeModal;
 el('send').onclick = send;
 el('mask').onclick = function(e){ if (e.target === el('mask')) closeModal(); };
+
+function confirmWarn(lines, onOk){
+  var old = document.getElementById('warnMask'); if (old && old.parentNode) old.parentNode.removeChild(old);
+  var mask = document.createElement('div');
+  mask.id = 'warnMask'; mask.className = 'wmask';
+  var box = document.createElement('div'); box.className = 'wcard';
+  var h = document.createElement('div'); h.className = 'wh'; h.textContent = 'قبل ما توافق'; box.appendChild(h);
+  lines.forEach(function(t){ var p = document.createElement('div'); p.className = 'wp'; p.textContent = t; box.appendChild(p); });
+  var row = document.createElement('div'); row.className = 'wrow';
+  var ok = document.createElement('button'); ok.className = 'dec ok wbtn'; ok.textContent = 'كمّل برضو';
+  var no = document.createElement('button'); no.className = 'dec no wbtn'; no.textContent = 'إلغاء';
+  row.appendChild(ok); row.appendChild(no); box.appendChild(row); mask.appendChild(box);
+  document.body.appendChild(mask);
+  function close(){ if (mask.parentNode) mask.parentNode.removeChild(mask); }
+  no.onclick = close;
+  ok.onclick = function(){ close(); onOk(); };
+  mask.onclick = function(e){ if (e.target === mask) close(); };
+}
+
+function decideSend(row, status, btn){
+  if (!state.token){ needLogin('سجل دخول الأول'); return; }
+  function go(){
+    if (btn) btn.disabled = true;
+    function done(r){
+      if (!r || !r.ok){ if (btn) btn.disabled = false; showMsg((r && r.msg) || 'مش عارف أنفذ الطلب', 'bad'); return; }
+      showMsg(r.msg || 'تم', 'ok');
+      if (r.day) render(r.day); else load(state.iso);
+    }
+    if (typeof api === 'function'){ api('decide', { row: row, status: status }, done); return; }
+    if (typeof google !== 'undefined' && google.script && google.script.run){
+      google.script.run.withSuccessHandler(done).withFailureHandler(function(e){ if (btn) btn.disabled = false; showMsg('حصل خطأ: ' + e, 'bad'); }).decideRequest(state.token, row, status);
+      return;
+    }
+    if (btn) btn.disabled = false;
+    showMsg('مش قادر أوصل للسيرفر', 'bad');
+  }
+  if (status !== 'موافق'){ go(); return; }
+  function checked(r){
+    if (!r || !r.ok){ if (btn) btn.disabled = false; showMsg((r && r.msg) || 'مش عارف أقرأ الطلب', 'bad'); return; }
+    if (r.warn && r.warn.length){ confirmWarn(r.warn, go); return; }
+    go();
+  }
+  if (typeof api === 'function'){ api('check', { row: row }, checked); return; }
+  if (typeof google !== 'undefined' && google.script && google.script.run){
+    google.script.run.withSuccessHandler(checked).withFailureHandler(function(e){ if (btn) btn.disabled = false; showMsg('حصل خطأ: ' + e, 'bad'); }).decideCheckRequest(state.token, row);
+    return;
+  }
+  if (btn) btn.disabled = false;
+  showMsg('مش قادر أوصل للسيرفر', 'bad');
+}
+
+el('reqs').addEventListener('click', function(ev){
+  var t = ev.target;
+  var b = (t && t.closest) ? t.closest('button.dec') : null;
+  if (!b) return;
+  decideSend(b.getAttribute('data-row'), b.getAttribute('data-st'), b);
+});
 
 function shiftDay(n){
   var step = state.view === 'week' ? 7 : 1;
