@@ -460,15 +460,6 @@ function load(iso, force){
     el('note').textContent = noteText();
     if (state.view === 'day') prefetch();
   });
-  if (false){
-    renderWeek(MOCK_WEEK);
-    el('note').textContent = noteText();
-  } else if (MOCK){
-    render(MOCK);
-    el('note').textContent = noteText();
-  } else {
-    el('note').textContent = 'افتح الصفحة من لينك الويب آب عشان تقرا الجدول من الشيت.';
-  }
 }
 
 function prefetch(){
