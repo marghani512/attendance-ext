@@ -65,6 +65,13 @@
   .eve{background:var(--eve-bg);color:var(--eve-fg)}
   .night{background:var(--night-bg);color:var(--night-fg)}
   .off{background:var(--off-bg);color:var(--off-fg)}
+  .mybal{margin-top:10px;font-size:13px;color:#334155;background:#eef2ff;border:1px solid #c7d2fe;border-radius:9px;padding:8px 12px;display:inline-block}
+  .balwrap{margin-top:18px}
+  .balcard{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px}
+  .balh{font-weight:700;margin-bottom:8px}
+  .balt{width:100%;border-collapse:collapse;font-size:13px}
+  .balt th,.balt td{padding:6px 8px;border-bottom:1px solid #eef2f7;text-align:right}
+  .balt th{background:#f8fafc;font-weight:600}
   .leave{background:var(--leave-bg);color:var(--leave-fg)}
   .pend{background:#fef3c7;color:#92400e}
   .appr{background:#dcfce7;color:#166534}
@@ -189,6 +196,7 @@
   <div class="daycard">
     <div class="big"><span id="wd">—</span><small id="dl">—</small></div>
     <div class="stats" id="stats"></div>
+    <div class="mybal" id="mybal"></div>
   </div>
 
   <h2>شيفت اليوم</h2>
@@ -222,6 +230,7 @@
     <button id="wnow" type="button">الأسبوع ده</button>
   </div>
   <div class="week" id="week"></div>
+  <div class="balwrap" id="balwrap" style="display:none"></div>
 </div>
 
   <div class="note" id="note">
@@ -285,6 +294,10 @@ function render(d){
     node.addEventListener('keydown', function(ev){ if(ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); openCard(k); } });
   });
 
+  var mb = d.myBalance;
+  if (mb && el('mybal')) {
+    el('mybal').textContent = 'رصيدك: استخدمت ' + mb.used + ' يوم، فاضل ' + mb.left + ' من ' + mb.annual;
+  }
   var rows = el('rows');
   rows.innerHTML = '';
   (d.people||[]).forEach(function(p){
@@ -489,8 +502,23 @@ function prefetch(){
   }
 }
 
+function renderBalances(w){
+  var box = el('balwrap');
+  if (!box) return;
+  var list = w.balances || [];
+  if (!list.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  var html = '<div class="balcard"><div class="balh">أرصدة الإجازات (من تاب الأرصدة)</div><table class="balt"><thead><tr><th>الاسم</th><th>السنوي</th><th>استخدم</th><th>فاضل</th></tr></thead><tbody>';
+  list.forEach(function(b){
+    html += '<tr><td class="bn">' + esc(b.name) + '</td><td>' + b.annual + '</td><td>' + b.used + '</td><td>' + b.left + '</td></tr>';
+  });
+  html += '</tbody></table></div>';
+  box.innerHTML = html;
+  box.style.display = '';
+}
+
 function renderWeek(w){
   state.week = w;
+  renderBalances(w);
   el('wrng').textContent = 'أسبوع ' + (w.label || '');
   if ((w.days || []).length) { try { el('date').value = w.days[0].iso; } catch(e){} }
   var box = el('week');
