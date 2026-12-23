@@ -533,9 +533,9 @@ function setView(v){
   el('vWeek').classList.toggle('on', v === 'week');
   el('dayview').style.display = v === 'day' ? '' : 'none';
   el('weekview').style.display = v === 'week' ? '' : 'none';
-  try { state.token = localStorage.getItem('ls') || sessionStorage.getItem('ls') || null; } catch(e){}
-if (state.token) { el('gate').classList.add('hide'); load(state.iso); }
-else { needLogin(''); }
+  if (!state.token) { try { state.token = localStorage.getItem('ls') || sessionStorage.getItem('ls') || null; } catch(e){} }
+  if (state.token) { el('gate').classList.add('hide'); load(state.iso); }
+  else { needLogin(''); }
 }
 
 function openModal(){
@@ -716,7 +716,17 @@ function shiftDay(n){
   load(isoOf(d));
 }
 
-load(state.iso);
+function boot(){
+  try { state.token = localStorage.getItem('ls') || sessionStorage.getItem('ls') || null; } catch(e){}
+  if (state.token) {
+    el('gate').classList.add('hide');
+    var so = el('so'); if (so) so.style.display = '';
+    load(state.iso);
+  } else {
+    needLogin('');
+  }
+}
+boot();
 </script>
 <div class="sheet" id="sheet"><div class="panel"><h3 id="sheetT"></h3><div class="sub2" id="sheetS"></div><ul id="sheetL"></ul><button class="close" type="button" onclick="closeSheet()">إغلاق</button></div></div>
 </body>
