@@ -253,7 +253,7 @@ var MOCK = null;
 var MOCK_WEEK = null;
 var CODE_CLASS = {'ص':'morn','و':'mid','م':'eve','س':'night','ج':'off'};
 var CLIENT_ID = '1077776524342-phpg1lhlvdb3i21ebctb36tsmlaf9q4f.apps.googleusercontent.com';
-var state = { iso: isoOf(new Date()), data: null, view: 'day', week: null, token: null, me: null };
+var state = { iso: isoOf(new Date()), data: null, view: 'day', week: null, token: null, me: null, cache: {}, pre: {} };
 
 function fmtD(iso){ var p = String(iso||'').split('-'); return p.length === 3 ? (p[2]+'/'+p[1]) : (iso||''); }
 function isoOf(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -425,16 +425,23 @@ function noteText(){
     : 'الحالة دي منقولة من تاب الطلبات زي ما هي. الموافقة أو الرفض بيتعملوا هناك بس، والصفحة بتعرض بس. الشيت نفسه مش متشارك مع حد.';
 }
 
-function load(iso){
+function load(iso, force){
   iso = iso || state.iso || isoOf(new Date());
   state.iso = iso;
+  if (!force && state.view === 'day' && state.cache[iso]) {
+    render(state.cache[iso]);
+    el('note').textContent = noteText();
+    prefetch();
+    return;
+  }
   el('note').textContent = 'بجيب البيانات...';
   api(state.view === 'week' ? 'week' : 'day', { date: iso }, function(d){
     if (d && d.auth === false){ needLogin(d.msg); return; }
     if (d && d.me){ state.me = d.me; el('who').textContent = d.me.name || d.me.email; }
     state.admin = !!(d && d.admin);
-    if (state.view === 'week') renderWeek(d); else render(d);
+    if (state.view === 'week') renderWeek(d); else { state.cache[iso] = d; render(d); }
     el('note').textContent = noteText();
+    if (state.view === 'day') prefetch();
   });
   if (false){
     renderWeek(MOCK_WEEK);
@@ -447,9 +454,35 @@ function load(iso){
   }
 }
 
+function prefetch(){
+  if (!state.token || state.view !== 'day') return;
+  var base = parseDate_(state.iso) || new Date();
+  var todo = [];
+  for (var i = 1; i <= 3; i++) {
+    var d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+    var k = isoOf(d);
+    if (!state.cache[k] && !state.pre[k]) todo.push(k);
+  }
+  if (!todo.length) return;
+  var k0 = todo[0];
+  state.pre[k0] = 1;
+  if (typeof api === 'function') {
+    api('day', { date: k0 }, function(r){
+      if (r && r.auth !== false && r.date) state.cache[r.date] = r;
+      delete state.pre[k0];
+    });
+  } else if (typeof google !== 'undefined' && google.script && google.script.run) {
+    google.script.run.withSuccessHandler(function(r){
+      if (r && r.auth !== false && r.date) state.cache[r.date] = r;
+      delete state.pre[k0];
+    }).withFailureHandler(function(){ delete state.pre[k0]; }).getDay(state.token, k0);
+  }
+}
+
 function renderWeek(w){
   state.week = w;
   el('wrng').textContent = 'أسبوع ' + (w.label || '');
+  if ((w.days || []).length) { try { el('date').value = w.days[0].iso; } catch(e){} }
   var box = el('week');
   box.innerHTML = '';
   (w.days || []).forEach(function(d){
@@ -457,7 +490,8 @@ function renderWeek(w){
     c.className = 'wcard' + (d.today ? ' now' : '');
     var html = '<div class="wh"><b>' + esc(d.weekday) + '</b><small>' + esc(d.label) + '</small>' +
       (d.today ? '<span class="tdy">النهاردة</span>' : '') + '</div>';
-    if (!(d.groups || []).length && !(d.leave || []).length) html += '<div class="wempty">مفيش حد مجدول</div>';
+    if (d.off) html += '<div class="wempty">الجمعة — أجازة أسبوعية</div>';
+    else if (!(d.groups || []).length && !(d.leave || []).length) html += '<div class="wempty">مفيش حد مجدول</div>';
     (d.groups || []).forEach(function(g){
       html += '<div class="wgrp"><div class="gh">' + esc(g.name) + '</div>';
       g.people.forEach(function(n){
@@ -567,7 +601,8 @@ el('wnow').onclick = function(){ load(isoOf(new Date())); };
 el('rf').onclick = function(){
   var b = el('rf'); b.classList.add('spin');
   setTimeout(function(){ b.classList.remove('spin'); }, 900);
-  load(state.iso);
+  state.cache = {}; state.pre = {};
+  load(state.iso, true);
 };
 el('add').onclick = openModal;
 el('cancel').onclick = closeModal;
