@@ -83,6 +83,12 @@
   .empty{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--muted);font-size:13px;text-align:center}
   .vt{background:#fff;border:1px solid var(--line);border-radius:9px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
   .vt.on{background:#111827;border-color:#111827;color:#fff}
+  .nm.lv .lname,.nm.lname{text-decoration:line-through;text-decoration-thickness:1.5px;color:#9aa4b2}
+  .nm .lsub{display:block;font-size:11px;font-weight:600;color:#b91c1b;margin-top:2px;text-decoration:none}
+  .vt.rf{display:inline-flex;align-items:center;justify-content:center;padding:7px 9px;color:var(--muted)}
+  .vt.rf:hover{color:var(--ink);border-color:#c9d2de}
+  .vt.rf.spin svg{animation:rfspin .7s linear infinite}
+  @keyframes rfspin{to{transform:rotate(360deg)}}
   .week{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;align-items:start}
   .wcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
   .wcard.now{border-color:#f0a08a}
@@ -170,6 +176,7 @@
       <button id="today" class="today" type="button">النهاردة</button>
       <button id="vDay" class="vt on" type="button">عام</button>
       <button id="vWeek" class="vt" type="button">الجدول</button>
+      <button id="rf" class="vt rf" type="button" title="تحديث" aria-label="تحديث"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button>
       <button id="add" class="add" type="button">+ طلب إجازة</button>
       <span class="who" id="who"></span>
     </div>
@@ -285,7 +292,7 @@ function render(d){
     var noShift = !p.code;
     if (onLeave) tr.className = 'onleave';
     tr.innerHTML =
-      '<td class="nm">'+esc(p.name)+'</td>'+
+      '<td class="nm'+(onLeave?' lv':'')+'">'+(onLeave?'<span class="lname">'+esc(p.name)+'</span><span class="lsub">إجازة</span>':esc(p.name))+'</td>'+
       '<td><span class="chip '+(onLeave?'leave':cls)+'">'+esc(onLeave?'إجازة':(p.shiftName||'مش مجدول'))+'</span></td>'+
       '<td class="tm"><span class="t">'+esc(p.time||'')+'</span></td>'+
       '<td>'+(onLeave
@@ -461,7 +468,7 @@ function renderWeek(w){
     if ((d.leave || []).length){
       html += '<div class="wgrp"><div class="gh">إجازة</div>';
       d.leave.forEach(function(l){
-        html += '<div class="wp"><span class="nm">' + esc(l.name) + '</span><span class="lt">' + esc(l.type) + '</span></div>';
+        html += '<div class="wp"><span class="nm lname">' + esc(l.name) + '</span><span class="lt">' + esc(l.type) + '</span></div>';
       });
       html += '</div>';
     }
@@ -549,6 +556,11 @@ el('vWeek').onclick = function(){ setView('week'); };
 el('wprev').onclick = function(){ shiftDay(-7); };
 el('wnext').onclick = function(){ shiftDay(7); };
 el('wnow').onclick = function(){ load(isoOf(new Date())); };
+el('rf').onclick = function(){
+  var b = el('rf'); b.classList.add('spin');
+  setTimeout(function(){ b.classList.remove('spin'); }, 900);
+  load(state.iso);
+};
 el('add').onclick = openModal;
 el('cancel').onclick = closeModal;
 el('send').onclick = send;
