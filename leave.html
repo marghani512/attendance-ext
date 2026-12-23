@@ -178,6 +178,7 @@
       <button id="vWeek" class="vt" type="button">الجدول</button>
       <button id="rf" class="vt rf" type="button" title="تحديث" aria-label="تحديث"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button>
       <button id="add" class="add" type="button">+ طلب إجازة</button>
+      <button id="so" class="vt" type="button" title="خروج" style="display:none">خروج</button>
       <span class="who" id="who"></span>
     </div>
   </div>
@@ -397,10 +398,12 @@ function fillForm(d){
 
 var API = 'https://script.google.com/macros/s/AKfycbztc8vSovhHFc-0YOHpXzr65vYskRvMuux2iHm8wfmELBx0R8GoNrQVQUP0tO6trA/exec';
 
-function api(action, params, cb){
+function api(action, params, cb){ return apiT(action, state.token, params, cb); }
+
+function apiT(action, tok, params, cb){
   var q = [];
   q.push('action=' + encodeURIComponent(action));
-  if (state.token) q.push('token=' + encodeURIComponent(state.token));
+  if (tok) q.push('token=' + encodeURIComponent(tok));
   Object.keys(params || {}).forEach(function(k){
     q.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k] == null ? '' : params[k]));
   });
@@ -516,7 +519,7 @@ function setView(v){
   el('vWeek').classList.toggle('on', v === 'week');
   el('dayview').style.display = v === 'day' ? '' : 'none';
   el('weekview').style.display = v === 'week' ? '' : 'none';
-  try { state.token = localStorage.getItem('lt') || sessionStorage.getItem('lt') || null; } catch(e){}
+  try { state.token = localStorage.getItem('ls') || sessionStorage.getItem('ls') || null; } catch(e){}
 if (state.token) { el('gate').classList.add('hide'); load(state.iso); }
 else { needLogin(''); }
 }
@@ -566,7 +569,7 @@ var gateTries = 0;
 function needLogin(msg){
   var had = !!state.token;
   state.token = null;
-  try { localStorage.removeItem('lt'); sessionStorage.removeItem('lt'); } catch(e){}
+  try { localStorage.removeItem('ls'); sessionStorage.removeItem('ls'); localStorage.removeItem('lt'); sessionStorage.removeItem('lt'); } catch(e){}
   renderGsi();
   if (had && !window.__silentTried) {
     window.__silentTried = true;
@@ -590,15 +593,34 @@ function renderGsi(){
   box.innerHTML = '';
   google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', text: 'signin_with', locale: 'ar', width: 260 });
 }
+function setSession(t){
+  state.token = t;
+  try { localStorage.setItem('ls', t); sessionStorage.setItem('ls', t); } catch(e){}
+  try { localStorage.removeItem('lt'); sessionStorage.removeItem('lt'); } catch(e){}
+}
 function onCredential(resp){
   if (!resp || !resp.credential) return;
-  state.token = resp.credential;
-  try { localStorage.setItem('lt', resp.credential); sessionStorage.setItem('lt', resp.credential); } catch(e){}
-  el('gmsg').textContent = '';
-  el('gate').classList.add('hide');
-  load(state.iso);
+  apiT('login', resp.credential, {}, function(r){
+    if (r && r.ok && r.session) {
+      setSession(r.session);
+      state.admin = !!r.admin;
+      el('gmsg').textContent = '';
+      el('gate').classList.add('hide');
+      var so = el('so'); if (so) so.style.display = '';
+      load(state.iso);
+    } else {
+      el('gmsg').textContent = (r && r.msg) || 'مش قادر أفتح جلسة، جرب تاني';
+    }
+  });
+}
+function signOut(){
+  api('logout', {}, function(){});
+  state.token = null;
+  try { localStorage.removeItem('ls'); sessionStorage.removeItem('ls'); localStorage.removeItem('lt'); sessionStorage.removeItem('lt'); } catch(e){}
+  location.reload();
 }
 
+el('so').onclick = function(){ signOut(); };
 el('vDay').onclick = function(){ setView('day'); };
 el('vWeek').onclick = function(){ setView('week'); };
 el('wprev').onclick = function(){ shiftDay(-7); };
