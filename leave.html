@@ -294,7 +294,7 @@ function render(d){
     if (onLeave) tr.className = 'onleave';
     tr.innerHTML =
       '<td class="nm'+(onLeave?' lv':'')+'">'+(onLeave?'<span class="lname">'+esc(p.name)+'</span><span class="lsub">إجازة</span>':esc(p.name))+'</td>'+
-      '<td><span class="chip '+(onLeave?'leave':cls)+'">'+esc(onLeave?'إجازة':(p.shiftName||'مش مجدول'))+'</span></td>'+
+      '<td><span class="chip '+(onLeave?'leave':(p.rest?'off':cls))+'">'+esc(onLeave?'إجازة':(p.rest?'إجازة أسبوعية':(p.shiftName||'مش مجدول')))+'</span></td>'+
       '<td class="tm"><span class="t">'+esc(p.time||'')+'</span></td>'+
       '<td>'+(onLeave
         ? '<span class="chip leave">'+esc(p.leave)+'</span>'
@@ -368,7 +368,7 @@ function openCard(kind){
   if (kind === 'normal'){ title = 'إجازة اعتيادي'; items = withWord('اعتيادي').map(function(p){ return [p.name, p.leave]; }); }
   else if (kind === 'casual'){ title = 'إجازة عارضة'; items = withWord('عارضة').map(function(p){ return [p.name, p.leave]; }); }
   else if (kind === 'total'){ title = 'كل اللي في إجازة'; items = people.filter(function(p){ return !!p.leave; }).map(function(p){ return [p.name, p.leave]; }); }
-  else if (kind === 'avail'){ title = 'المتاح'; items = people.filter(function(p){ return !p.leave; }).map(function(p){ return [p.name, p.code ? (p.shiftName || 'مجدول') : 'مش مجدول']; }); }
+  else if (kind === 'avail'){ title = 'المتاح'; items = people.filter(function(p){ return !p.leave && !p.rest; }).map(function(p){ return [p.name, p.code ? (p.shiftName || 'مجدول') : 'مش مجدول']; }); }
   else if (kind === 'pending'){ title = 'بانتظار الموافقة'; items = reqs.filter(function(q){ return q.status === 'جديد'; }).map(function(q){ return [q.name, (q.type || '—')+' · '+fmtD(q.from)+' ← '+fmtD(q.to)]; }); }
   else return;
   el('sheetT').textContent = title;
@@ -506,6 +506,13 @@ function renderWeek(w){
       });
       html += '</div>';
     });
+    if ((d.rest || []).length){
+      html += '<div class="wgrp"><div class="gh">إجازة أسبوعية</div>';
+      d.rest.forEach(function(n){
+        html += '<div class="wp"><span class="nm">' + esc(n) + '</span><span class="t">راحة</span></div>';
+      });
+      html += '</div>';
+    }
     if ((d.leave || []).length){
       html += '<div class="wgrp"><div class="gh">إجازة</div>';
       d.leave.forEach(function(l){
