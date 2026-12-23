@@ -262,6 +262,7 @@ function el(id){ return document.getElementById(id); }
 
 function render(d){
   state.data = d;
+  try { if (d && d.date) el('date').value = d.date; } catch(e){}
   state.iso = d.date;
   el('date').value = d.date;
   el('wd').textContent = d.weekday;
@@ -299,7 +300,8 @@ function render(d){
       '<td>'+(onLeave
         ? '<span class="chip leave">'+esc(p.leave)+'</span>'
         : (p.pending ? '<span class="chip off">طلب '+esc(p.pending)+'</span>'
-          : (noShift ? '<span class="chip off">مش مجدول</span>' : '<span class="chip '+(cls)+'">شغال</span>')))
+          : (p.rest ? '<span class="chip off">إجازة أسبوعية</span>'
+            : (noShift ? '<span class="chip off">مش مجدول</span>' : '<span class="chip '+(cls)+'">شغال</span>'))))
       +'</td>';
     rows.appendChild(tr);
   });
