@@ -483,7 +483,7 @@ function setView(v){
   el('vWeek').classList.toggle('on', v === 'week');
   el('dayview').style.display = v === 'day' ? '' : 'none';
   el('weekview').style.display = v === 'week' ? '' : 'none';
-  try { state.token = sessionStorage.getItem('lt'); } catch(e){}
+  try { state.token = localStorage.getItem('lt') || sessionStorage.getItem('lt') || null; } catch(e){}
 if (state.token) { el('gate').classList.add('hide'); load(state.iso); }
 else { needLogin(''); }
 }
@@ -524,11 +524,18 @@ el('today').onclick = function(){ load(isoOf(new Date())); };
 el('date').onchange = function(){ if (el('date').value) load(el('date').value); };
 var gateTries = 0;
 function needLogin(msg){
+  var had = !!state.token;
   state.token = null;
-  try { sessionStorage.removeItem('lt'); } catch(e){}
+  try { localStorage.removeItem('lt'); sessionStorage.removeItem('lt'); } catch(e){}
+  renderGsi();
+  if (had && !window.__silentTried) {
+    window.__silentTried = true;
+    try { google.accounts.id.prompt(); } catch(e){}
+    setTimeout(function(){ if (!state.token) { el('gate').classList.remove('hide'); if (msg) el('gmsg').textContent = msg; } }, 2500);
+    return;
+  }
   el('gate').classList.remove('hide');
   if (msg) el('gmsg').textContent = msg;
-  renderGsi();
 }
 function renderGsi(){
   if (!(window.google && google.accounts && google.accounts.id)){
@@ -537,7 +544,8 @@ function renderGsi(){
     else el('gmsg').textContent = 'مش قادر أحمّل تسجيل دخول جوجل. افتح الصفحة من لينك الويب آب.';
     return;
   }
-  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onCredential, auto_select: false, ux_mode: 'popup' });
+  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onCredential, auto_select: true, ux_mode: 'popup', use_fedcm_for_prompt: true });
+  if (!state.token) { try { google.accounts.id.prompt(); } catch(e){} }
   var box = el('gsiBtn');
   box.innerHTML = '';
   google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', text: 'signin_with', locale: 'ar', width: 260 });
@@ -545,7 +553,7 @@ function renderGsi(){
 function onCredential(resp){
   if (!resp || !resp.credential) return;
   state.token = resp.credential;
-  try { sessionStorage.setItem('lt', resp.credential); } catch(e){}
+  try { localStorage.setItem('lt', resp.credential); sessionStorage.setItem('lt', resp.credential); } catch(e){}
   el('gmsg').textContent = '';
   el('gate').classList.add('hide');
   load(state.iso);
