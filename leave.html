@@ -408,15 +408,28 @@ function apiT(action, tok, params, cb){
     q.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k] == null ? '' : params[k]));
   });
   var url = API + '?' + q.join('&');
+  var done = false;
+  function fire(d){
+    if (done) return;
+    done = true;
+    setTimeout(function(){ try { cb(d); } catch (e) {} }, 0);
+  }
   fetch(url, { method: 'GET', redirect: 'follow', cache: 'no-store' })
     .then(function(r){ return r.text(); })
     .then(function(t){
       var d = null;
       try { d = JSON.parse(t); } catch (e) { d = null; }
-      if (!d) { cb({ auth: false, msg: 'رد غير متوقع من السيرفر' }); return; }
-      cb(d);
+      if (!d) { fire({ net: true, msg: 'رد غير متوقع من السيرفر' }); return; }
+      fire(d);
     })
-    .catch(function(e){ cb({ auth: false, msg: 'مش قادر أوصل للسيرفر: ' + e }); });
+    .catch(function(e){ fire({ net: true, msg: 'مش قادر أوصل للسيرفر: ' + e }); });
+}
+
+function parseDate_(s){
+  var p = String(s || '').split('-');
+  if (p.length !== 3) return null;
+  var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  return isNaN(d.getTime()) ? null : d;
 }
 
 function noteText(){
@@ -439,7 +452,8 @@ function load(iso, force){
   }
   el('note').textContent = 'بجيب البيانات...';
   api(state.view === 'week' ? 'week' : 'day', { date: iso }, function(d){
-    if (d && d.auth === false){ needLogin(d.msg); return; }
+    if (d && d.auth === false && !d.net){ needLogin(d.msg); return; }
+    if (d && d.net){ el('note').textContent = d.msg || 'مش قادر أجيب البيانات'; return; }
     if (d && d.me){ state.me = d.me; el('who').textContent = d.me.name || d.me.email; }
     state.admin = !!(d && d.admin);
     if (state.view === 'week') renderWeek(d); else { state.cache[iso] = d; render(d); }
@@ -471,7 +485,7 @@ function prefetch(){
   state.pre[k0] = 1;
   if (typeof api === 'function') {
     api('day', { date: k0 }, function(r){
-      if (r && r.auth !== false && r.date) state.cache[r.date] = r;
+      if (r && r.auth !== false && !r.net && r.date) state.cache[r.date] = r;
       delete state.pre[k0];
     });
   } else if (typeof google !== 'undefined' && google.script && google.script.run) {
