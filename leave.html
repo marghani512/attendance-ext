@@ -351,7 +351,7 @@ function render(d){
     var b = document.createElement('div');
     b.className = 'dc' + (x.iso===d.date?' sel':'') + (x.iso===d.today?' today':'') + (x.room?'':' none');
     b.innerHTML = '<div class="d1">'+esc(x.label)+'</div><div class="d2">'+esc(x.weekday)+'</div>'+
-                  '<div class="d3">'+(x.off?'أجازة':(x.room?('متاح '+x.room):'كامل'))+'</div>';
+                  '<div class="d3">'+(x.room?('متاح '+x.room):'كامل')+'</div>';
     b.onclick = function(){ load(x.iso); window.scrollTo({top:0,behavior:'smooth'}); };
     st.appendChild(b);
   });
@@ -490,8 +490,7 @@ function renderWeek(w){
     c.className = 'wcard' + (d.today ? ' now' : '');
     var html = '<div class="wh"><b>' + esc(d.weekday) + '</b><small>' + esc(d.label) + '</small>' +
       (d.today ? '<span class="tdy">النهاردة</span>' : '') + '</div>';
-    if (d.off) html += '<div class="wempty">الجمعة — أجازة أسبوعية</div>';
-    else if (!(d.groups || []).length && !(d.leave || []).length) html += '<div class="wempty">مفيش حد مجدول</div>';
+    if (!(d.groups || []).length && !(d.leave || []).length) html += '<div class="wempty">مفيش حد مجدول</div>';
     (d.groups || []).forEach(function(g){
       html += '<div class="wgrp"><div class="gh">' + esc(g.name) + '</div>';
       g.people.forEach(function(n){
