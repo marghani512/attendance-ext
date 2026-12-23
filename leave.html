@@ -541,6 +541,13 @@ function send(){
   var type = el('fType').value;
   var from = el('fFrom').value, to = el('fTo').value;
   if (!from || !to) { showMsg('اختار التواريخ', 'err'); return; }
+  var d1 = new Date(from + 'T00:00:00'), d2 = new Date(to + 'T00:00:00');
+  if (d1 > d2) { showMsg('تاريخ النهاية قبل تاريخ البداية', 'err'); return; }
+  var real = 0;
+  for (var dx = new Date(d1); dx <= d2; dx.setDate(dx.getDate() + 1)) {
+    if (dx.getDay() !== 5) real++;
+  }
+  if (real < 1) { showMsg('الجمعة مش يوم إجازة. اختار يوم غير الجمعة', 'err'); return; }
   var btn = el('send');
   btn.disabled = true; btn.textContent = 'جاري الإرسال...';
   api('submit', { type: type, from: from, to: to }, function(r){
